@@ -1,103 +1,174 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useEffect, useState, ChangeEvent, FormEvent } from 'react';
+
+interface Proyecto {
+  id: string;
+  nombre: string;
+  descripcion: string;
+}
+
+const API_URL = "https://68dc74197cd1948060aa5619.mockapi.io/api/proyectos/proyectos";
+
+const Page = () => {
+  const [proyectos, setProyectos] = useState<Proyecto[]>([]);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<Partial<Proyecto>>({ nombre: "", descripcion: "" });
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+
+  const fetchProyectos = async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const resp = await fetch(API_URL);
+      const data = await resp.json();
+      setProyectos(data);
+    } catch (err: any) {
+      setError(err.message || "Error");
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProyectos();
+  }, []);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleCrear = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!form.nombre || !form.descripcion) return;
+
+    const resp = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    if (resp.ok) {
+      fetchProyectos();
+      setForm({ nombre: "", descripcion: "" });
+    }
+  };
+
+  const iniciarEditar = (proyecto: Proyecto) => {
+    setEditandoId(proyecto.id);
+    setForm({ nombre: proyecto.nombre, descripcion: proyecto.descripcion });
+  };
+
+  const cancelarEditar = () => {
+    setEditandoId(null);
+    setForm({ nombre: "", descripcion: "" });
+  };
+
+  const handleEditar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editandoId) return;
+
+    const resp = await fetch(`${API_URL}/${editandoId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+
+    if (resp.ok) {
+      fetchProyectos();
+      cancelarEditar();
+    }
+  };
+
+  const handleEliminar = async (id: string) => {
+    if (!confirm("¿Seguro que quieres eliminar este proyecto?")) return;
+
+    const resp = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+    if (resp.ok) {
+      fetchProyectos();
+    }
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="max-w-3xl mx-auto p-6">
+      <h1 className="text-3xl font-bold text-center mb-6 text-blue-700">Gestión de Proyectos</h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      {error && <p className="text-red-500 text-center">{error}</p>}
+      {cargando && <p className="text-gray-500 text-center">Cargando...</p>}
+
+      <form
+        onSubmit={editandoId ? handleEditar : handleCrear}
+        className="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-6 border"
+      >
+        <div className="mb-4">
+          <label className="block text-gray-700 text-sm font-bold mb-2">Nombre</label>
+          <input
+            name="nombre"
+            type="text"
+            value={form.nombre || ""}
+            onChange={handleChange}
+            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight"
+            placeholder="Nombre del proyecto"
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+        <div className="mb-4">
+          <label className="block text-gray-700 text-sm font-bold mb-2">Descripción</label>
+          <textarea
+            name="descripcion"
+            value={form.descripcion || ""}
+            onChange={handleChange}
+            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight"
+            placeholder="Descripción del proyecto"
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+          >
+            {editandoId ? "Guardar Cambios" : "Crear Proyecto"}
+          </button>
+          {editandoId && (
+            <button
+              type="button"
+              onClick={cancelarEditar}
+              className="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded"
+            >
+              Cancelar
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="space-y-4">
+        {proyectos.map((proyecto) => (
+          <div
+            key={proyecto.id}
+            className="bg-white p-4 rounded shadow border flex justify-between items-start"
+          >
+            <div>
+              <h3 className="text-lg font-semibold">{proyecto.nombre}</h3>
+              <p className="text-gray-600">{proyecto.descripcion}</p>
+            </div>
+            <div className="space-x-2">
+              <button
+                onClick={() => iniciarEditar(proyecto)}
+                className="text-blue-600 hover:underline"
+              >
+                Editar
+              </button>
+              <button
+                onClick={() => handleEliminar(proyecto.id)}
+                className="text-red-600 hover:underline"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
-}
+};
+
+export default Page;
